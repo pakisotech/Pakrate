@@ -1,0 +1,266 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(uuid())
+  email             String   @unique
+  password          String
+  name              String
+  avatar            String?
+  
+  // Plan & Usage
+  plan              Plan     @default(STARTER)
+  aiMessagesUsed    Int      @default(0)
+  aiMessagesLimit   Int      @default(100)
+  appsLimit         Int      @default(1)
+  
+  // Profile
+  company           String?
+  website           String?
+  bio               String?
+  
+  // OAuth
+  googleId          String?  @unique
+  authProvider      String   @default("email")
+  
+  // Status
+  isEmailVerified   Boolean  @default(false)
+  isAdmin           Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  
+  // Relations
+  apps              App[]
+  subscriptions     Subscription[]
+  generations       Generation[]
+  collaborations    Collaboration[]
+  activities        Activity[]
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastLoginAt       DateTime?
+  
+  @@index([email])
+  @@index([plan])
+  @@index([isActive])
+}
+
+model App {
+  id                String   @id @default(uuid())
+  name              String
+  description       String?
+  
+  // Status
+  status            AppStatus @default(DRAFT)
+  
+  // Generated Content
+  generatedCode     Json?
+  deployedUrl       String?
+  deployedPath      String?
+  
+  // Collaboration
+  isCollaborative   Boolean  @default(false)
+  collaborators     Collaboration[]
+  
+  // Relations
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  generations       Generation[]
+  activities        Activity[]
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  deployedAt        DateTime?
+  
+  @@index([userId])
+  @@index([status])
+}
+
+model Subscription {
+  id                    String   @id @default(uuid())
+  
+  // Stripe IDs
+  stripeSubscriptionId  String?  @unique
+  stripeCustomerId      String?  @unique
+  stripePriceId         String?
+  
+  // Plan Details
+  plan                  Plan
+  status                SubscriptionStatus @default(ACTIVE)
+  
+  // Billing Period
+  currentPeriodStart    DateTime
+  currentPeriodEnd      DateTime
+  
+  // Cancellation
+  cancelledAt           DateTime?
+  cancelAtPeriodEnd     Boolean  @default(false)
+  
+  // Relations
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([stripeSubscriptionId])
+}
+
+model Generation {
+  id              String   @id @default(uuid())
+  
+  // Input
+  prompt          String
+  appName         String?
+  
+  // Output
+  response        Json?
+  status          GenerationStatus @default(PENDING)
+  
+  // AI Details
+  model           String?
+  tokensUsed      Int?
+  
+  // Relations
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  appId           String?
+  app             App?     @relation(fields: [appId], references: [id], onDelete: SetNull)
+  
+  // Timestamps
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  
+  @@index([userId])
+  @@index([appId])
+  @@index([createdAt])
+}
+
+model Collaboration {
+  id          String   @id @default(uuid())
+  
+  // Role
+  role        CollaborationRole @default(EDITOR)
+  
+  // Relations
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  appId       String
+  app         App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  
+  // Invited by
+  invitedById String
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, appId])
+  @@index([appId])
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  
+  // Activity Details
+  type        ActivityType
+  description String
+  metadata    Json?
+  
+  // Relations
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  appId       String?
+  app         App?     @relation(fields: [appId], references: [id], onDelete: SetNull)
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  
+  @@index([userId])
+  @@index([appId])
+  @@index([createdAt])
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  
+  // Event Details
+  provider    String   // stripe, etc.
+  eventType   String
+  payload     Json
+  
+  // Processing
+  processed   Boolean  @default(false)
+  processedAt DateTime?
+  error       String?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  
+  @@index([provider])
+  @@index([processed])
+}
+
+// Enums
+enum Plan {
+  STARTER
+  PRO
+  TEAM
+  ENTERPRISE
+}
+
+enum AppStatus {
+  DRAFT
+  BUILDING
+  GENERATED
+  DEPLOYED
+  ARCHIVED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  UNPAID
+}
+
+enum GenerationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum CollaborationRole {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+enum ActivityType {
+  APP_CREATED
+  APP_UPDATED
+  APP_DEPLOYED
+  APP_DELETED
+  GENERATION_STARTED
+  GENERATION_COMPLETED
+  USER_LOGIN
+  USER_UPDATED
+  SUBSCRIPTION_CREATED
+  SUBSCRIPTION_CANCELLED
+  COLLABORATOR_ADDED
+  COLLABORATOR_REMOVED
+}

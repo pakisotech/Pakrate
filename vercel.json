@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "name": "pakrate-frontend",
+  "builds": [
+    {
+      "src": "app/package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/app/dist/$1"
+    }
+  ],
+  "env": {
+    "VITE_API_URL": "@pakrate_api_url"
+  }
+}
