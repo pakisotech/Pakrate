@@ -1,16 +1,7 @@
 [build]
-builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+builder = "NIXPACKS"
 
 [deploy]
-startCommand = "npm start"
+startCommand = "npm run db:deploy && npm start"
 healthcheckPath = "/health"
 healthcheckTimeout = 100
-restartPolicyType = "on_failure"
-restartPolicyMaxRetries = 3
-
-[environments.production]
-numReplicas = 2
-
-[environments.production.deploy]
-healthcheckPath = "/health"
