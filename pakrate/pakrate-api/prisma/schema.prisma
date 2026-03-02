@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String         @id @default(uuid())
+  email             String         @unique
+  password          String
+  name              String
+  plan              Plan           @default(STARTER)
+  aiMessagesUsed    Int            @default(0)
+  aiMessagesLimit   Int            @default(100)
+  appsLimit         Int            @default(1)
+  isAdmin           Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  apps              App[]
+  subscriptions     Subscription[]
+  generations       Generation[]
+}
+
+model App {
+  id            String      @id @default(uuid())
+  name          String
+  description   String?
+  status        AppStatus   @default(DRAFT)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code          Json?
+  deployedUrl   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  generations   Generation[]
+}
+
+model Subscription {
+  id              String             @id @default(uuid())
+  userId          String
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan            Plan
+  status          SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+}
+
+model Generation {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appId     String?
+  app       App?     @relation(fields: [appId], references: [id], onDelete: SetNull)
+  prompt    String
+  response  String?
+  tokensUsed Int     @default(0)
+  createdAt DateTime @default(now())
+}
+
+enum Plan {
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum AppStatus {
+  DRAFT
+  GENERATING
+  READY
+  DEPLOYED
+  ERROR
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  UNPAID
+}
